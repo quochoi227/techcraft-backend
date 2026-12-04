@@ -538,7 +538,11 @@ Gemini trả về: Giải thích + gợi ý 1–3 PC Case phù hợp nhất
 ### AI / Chatbot
 | Method | Endpoint | Mô tả | Auth |
 |--------|----------|-------|------|
-| POST | `/api/chat` | Gửi tin nhắn chatbot (RAG + PC Config) | Public |
+| POST | `/api/chat` | Gửi tin nhắn chatbot (RAG + PC Config; tự động lưu hội thoại nếu đã đăng nhập) | Public |
+| GET | `/api/chat/conversations` | Danh sách cuộc trò chuyện của user hiện tại (phân trang, mới nhất trước) | User |
+| GET | `/api/chat/conversations/{id}/messages` | Lịch sử tin nhắn trong cuộc trò chuyện (kèm PC Case gợi ý & nguồn chính sách) | User |
+| PATCH | `/api/chat/conversations/{id}` | Đổi tiêu đề cuộc trò chuyện | User |
+| DELETE | `/api/chat/conversations/{id}` | Xoá cuộc trò chuyện và toàn bộ tin nhắn | User |
 | POST | `/api/admin/rag/documents` | Upload tài liệu RAG | Admin |
 | GET | `/api/admin/rag/documents` | Danh sách tài liệu RAG | Admin |
 | DELETE | `/api/admin/rag/documents/{id}` | Xoá tài liệu RAG | Admin |

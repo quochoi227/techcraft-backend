@@ -35,7 +35,11 @@ CREATE INDEX IF NOT EXISTS idx_voucher_usages_user_voucher ON voucher_usages(use
 CREATE INDEX IF NOT EXISTS idx_voucher_usages_order_id ON voucher_usages(order_id);
 CREATE INDEX IF NOT EXISTS idx_voucher_usages_voucher_id ON voucher_usages(voucher_id);
 
--- 7. Cập nhật dữ liệu cũ cho bảng orders (nếu chưa có subtotal_amount)
+-- 7. Bảng chat_conversations & chat_messages (Lịch sử Chatbot AI)
+CREATE INDEX IF NOT EXISTS idx_chat_conversations_user_updated ON chat_conversations(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_conv_created ON chat_messages(conversation_id, created_at ASC);
+
+-- 8. Cập nhật dữ liệu cũ cho bảng orders (nếu chưa có subtotal_amount)
 UPDATE orders SET subtotal_amount = total_amount WHERE subtotal_amount IS NULL;
 UPDATE orders SET discount_amount = 0 WHERE discount_amount IS NULL;
 
@@ -44,5 +48,5 @@ UPDATE orders SET discount_amount = 0 WHERE discount_amount IS NULL;
 -- ====================================================================
 SELECT tablename, indexname, indexdef
 FROM pg_indexes
-WHERE tablename IN ('pc_cases', 'products', 'pc_case_items', 'product_images', 'vouchers', 'voucher_usages')
+WHERE tablename IN ('pc_cases', 'products', 'pc_case_items', 'product_images', 'vouchers', 'voucher_usages', 'chat_conversations', 'chat_messages')
 ORDER BY tablename, indexname;
