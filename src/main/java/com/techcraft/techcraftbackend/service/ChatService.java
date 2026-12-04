@@ -5,5 +5,5 @@ import com.techcraft.techcraftbackend.dto.response.ChatResponse;
 
 public interface ChatService {
 
-    ChatResponse chat(ChatRequest request);
+    ChatResponse chat(ChatRequest request, String userEmail);
 }

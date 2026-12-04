@@ -9,12 +9,19 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatResponse {
+
+    private UUID conversationId;
+
+    private String conversationTitle;
+
+    private UUID messageId;
 
     private String reply;
 

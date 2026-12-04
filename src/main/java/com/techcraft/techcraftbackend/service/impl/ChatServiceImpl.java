@@ -1,10 +1,14 @@
 package com.techcraft.techcraftbackend.service.impl;
 
+import com.techcraft.techcraftbackend.dto.chat.ChatMessageDto;
+import com.techcraft.techcraftbackend.dto.chat.SavedChatTurn;
 import com.techcraft.techcraftbackend.dto.request.ChatRequest;
 import com.techcraft.techcraftbackend.dto.response.ChatResponse;
 import com.techcraft.techcraftbackend.dto.response.PcCaseResponse;
 import com.techcraft.techcraftbackend.enums.ChatIntent;
+import com.techcraft.techcraftbackend.exception.UnauthorizedException;
 import com.techcraft.techcraftbackend.repository.projection.ChunkSimilarityProjection;
+import com.techcraft.techcraftbackend.service.ChatHistoryService;
 import com.techcraft.techcraftbackend.service.ChatService;
 import com.techcraft.techcraftbackend.service.GeminiService;
 import com.techcraft.techcraftbackend.service.IntentClassifierService;
@@ -28,6 +32,7 @@ public class ChatServiceImpl implements ChatService {
     private final RagService ragService;
     private final PcConfigSuggestionService pcConfigSuggestionService;
     private final GeminiService geminiService;
+    private final ChatHistoryService chatHistoryService;
 
     @Value("${pgvector.top-k:4}")
     private int topK;
@@ -42,8 +47,23 @@ public class ChatServiceImpl implements ChatService {
     private String storeEmail;
 
     @Override
-    public ChatResponse chat(ChatRequest request) {
+    public ChatResponse chat(ChatRequest request, String userEmail) {
         String message = request.getMessage().trim();
+        boolean isAuthenticated = userEmail != null && !userEmail.isBlank();
+
+        // 0. Xác định ngữ cảnh hội thoại (DB cho User đăng nhập, client history cho Guest)
+        List<ChatMessageDto> conversationHistory;
+        if (!isAuthenticated) {
+            if (request.getConversationId() != null) {
+                throw new UnauthorizedException("Vui lòng đăng nhập để tiếp tục cuộc trò chuyện đã lưu.");
+            }
+            conversationHistory = request.getHistory() != null ? request.getHistory() : Collections.emptyList();
+        } else if (request.getConversationId() != null) {
+            conversationHistory = chatHistoryService.loadContextHistory(userEmail, request.getConversationId());
+        } else {
+            conversationHistory = Collections.emptyList();
+        }
+
         ChatIntent intent = intentClassifierService.classify(message);
         log.info("Phân loại ý định tin nhắn: '{}' -> {}", message, intent);
 
@@ -74,7 +94,7 @@ public class ChatServiceImpl implements ChatService {
         String systemInstruction = buildSystemInstruction(intent, policyChunks, pcCasesPromptText);
 
         // 3. Gọi Gemini API
-        String rawReply = geminiService.generateText(systemInstruction, request.getHistory(), message);
+        String rawReply = geminiService.generateText(systemInstruction, conversationHistory, message);
 
         // 4. Trích xuất mã PC Case nếu có gợi ý
         Set<UUID> suggestedCaseIds = pcConfigSuggestionService.extractPcCaseIds(rawReply);
@@ -83,12 +103,44 @@ public class ChatServiceImpl implements ChatService {
         // 5. Làm sạch thẻ [PC_CASE_ID: ...] trong nội dung phản hồi hiển thị
         String cleanedReply = rawReply.replaceAll("\\[PC_CASE_ID:\\s*[0-9a-fA-F\\-]{36}\\]", "").trim();
 
+        // 6. Lưu lịch sử vào DB nếu user đã đăng nhập
+        UUID conversationId = null;
+        String conversationTitle = null;
+        UUID messageId = null;
+        Instant timestamp = Instant.now();
+
+        if (isAuthenticated) {
+            List<UUID> validSuggestedCaseIds = suggestedPcCases.stream()
+                    .map(PcCaseResponse::getId)
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            SavedChatTurn savedTurn = chatHistoryService.saveChatTurn(
+                    userEmail,
+                    request.getConversationId(),
+                    message,
+                    cleanedReply,
+                    intent,
+                    validSuggestedCaseIds,
+                    policySources
+            );
+            conversationId = savedTurn.getConversationId();
+            conversationTitle = savedTurn.getConversationTitle();
+            messageId = savedTurn.getAssistantMessageId();
+            if (savedTurn.getTimestamp() != null) {
+                timestamp = savedTurn.getTimestamp();
+            }
+        }
+
         return ChatResponse.builder()
+                .conversationId(conversationId)
+                .conversationTitle(conversationTitle)
+                .messageId(messageId)
                 .reply(cleanedReply)
                 .suggestedPcCases(suggestedPcCases)
                 .policySources(policySources)
                 .detectedIntent(intent)
-                .timestamp(Instant.now())
+                .timestamp(timestamp)
                 .build();
     }
 
