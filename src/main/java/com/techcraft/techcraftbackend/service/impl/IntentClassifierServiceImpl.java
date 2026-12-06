@@ -38,7 +38,7 @@ public class IntentClassifierServiceImpl implements IntentClassifierService {
             "cau hinh", "build", "ngan sach", "trieu", "lap may", "tu van may",
             "tu van pc", "tu van case", "choi game", "render", "edit video", "photoshop",
             "autocad", "fo4", "lol", "valorant", "csgo", "genshin", "wukong", "pc",
-            "mua pc", "mua may", "dan may"
+            "mua pc", "mua may", "dan may", "bo pc"
     );
 
     private static final List<String> GENERAL_GREETINGS = List.of(
