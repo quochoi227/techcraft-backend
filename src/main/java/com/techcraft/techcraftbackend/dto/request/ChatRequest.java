@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -18,6 +19,8 @@ public class ChatRequest {
 
     @NotBlank(message = "Nội dung tin nhắn không được để trống")
     private String message;
+
+    private UUID conversationId;
 
     @Builder.Default
     private List<ChatMessageDto> history = new ArrayList<>();
